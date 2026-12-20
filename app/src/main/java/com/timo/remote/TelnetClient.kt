@@ -190,6 +190,14 @@ class TelnetClient(
         }
     }
 
+    fun sendInstantToggle(code: Int) {
+        // Exact <1ms atomic DOWN+UP pulse in one packet (matches physical KEY_FN_S / CURSOR toggle)
+        sendRaw(
+            "sendevent /dev/input/event0 1 $code 1; sendevent /dev/input/event0 0 0 0; " +
+            "sendevent /dev/input/event0 1 $code 0; sendevent /dev/input/event0 0 0 0"
+        )
+    }
+
     fun sendKeyEvent(code: Int, down: Boolean) {
         val v = if (down) 1 else 0
         sendRaw("sendevent /dev/input/event0 1 $code $v; sendevent /dev/input/event0 0 0 0")

@@ -239,7 +239,7 @@ class MainActivity : AppCompatActivity() {
             }
             // 12. افتح ماوس -> CURSOR (481)
             t.contains("ماوس") || t.contains("موس") || t.contains("مؤشر") -> {
-                TelnetClient.KEY_CODES["CURSOR"]?.let { telnet.sendTap(it) }
+                TelnetClient.KEY_CODES["CURSOR"]?.let { telnet.sendInstantToggle(it) }
                 showTip("تم: الماوس")
             }
             // 13. افتح بيب -> PIP (68)
@@ -323,6 +323,13 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             val code = TelnetClient.KEY_CODES[key] ?: return
+            if (key == "CURSOR") {
+                if (eventType == "TAP" || eventType == "DOWN") {
+                    vibrate(22)
+                    telnet.sendInstantToggle(code)
+                }
+                return
+            }
             when (eventType) {
                 "DOWN" -> {
                     vibrate(22)
