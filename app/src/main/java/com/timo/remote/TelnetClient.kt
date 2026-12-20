@@ -253,28 +253,22 @@ class TelnetClient(
     }
 
     fun sendChannelNumber(digits: String) {
-        executor.execute {
-            if (!ensureConnected()) {
-                discoverAsync()
-                return@execute
-            }
-            try {
-                for (ch in digits) {
-                    val code = KEY_CODES[ch.toString()] ?: continue
-                    val downCmd = "sendevent /dev/input/event0 1 $code 1; sendevent /dev/input/event0 0 0 0\n"
-                    val upCmd = "sendevent /dev/input/event0 1 $code 0; sendevent /dev/input/event0 0 0 0\n"
-                    out?.write(downCmd.toByteArray(Charsets.UTF_8))
-                    out?.flush()
-                    Thread.sleep(160)
-                    out?.write(upCmd.toByteArray(Charsets.UTF_8))
-                    out?.flush()
-                    Thread.sleep(140)
-                }
-            } catch (_: Exception) {
-                closeQuietly()
-                discoverAsync()
-            }
+        // Hardware-verified on Icone Iron Pro (Hi3798MV200):
+        // Instant atomic DOWN+UP per digit (no inner sleep), 0.6s between digits, 0.5s then OK (28).
+        val parts = mutableListOf<String>()
+        for (ch in digits) {
+            val code = KEY_CODES[ch.toString()] ?: continue
+            parts.add(
+                "sendevent /dev/input/event0 1 $code 1; sendevent /dev/input/event0 0 0 0; " +
+                "sendevent /dev/input/event0 1 $code 0; sendevent /dev/input/event0 0 0 0"
+            )
         }
+        if (parts.isEmpty()) return
+        val okCmd =
+            "sendevent /dev/input/event0 1 28 1; sendevent /dev/input/event0 0 0 0; " +
+            "sendevent /dev/input/event0 1 28 0; sendevent /dev/input/event0 0 0 0"
+        val fullCmd = parts.joinToString("; sleep 0.6; ") + "; sleep 0.5; " + okCmd
+        sendRaw(fullCmd)
     }
 
     /**
