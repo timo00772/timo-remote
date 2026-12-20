@@ -394,6 +394,10 @@
   }
   .brand svg { margin-top: 2px; }
 
+  .key.cursor-on {
+    color: #22e58b !important;
+    box-shadow: 0 0 10px rgba(34, 229, 139, 0.55), inset 0 0 0 1px rgba(34, 229, 139, 0.8) !important;
+  }
   #micBtn.listening {
     background: rgba(34, 229, 139, 0.24);
     color: #22e58b;
@@ -872,14 +876,24 @@
       });
       return;
     }
+    const isDir = (k === 'UP' || k === 'DOWN' || k === 'LEFT' || k === 'RIGHT');
     let downAt = 0;
+    let moveTimer = null;
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       try { el.setPointerCapture(e.pointerId); } catch (_) {}
       downAt = Date.now();
       sendKey(k, 'DOWN');
+      if (isDir && window._cursorOn) {
+        clearInterval(moveTimer);
+        moveTimer = setInterval(() => {
+          if (window._cursorOn) sendKey(k, 'DOWN');
+        }, 85);
+      }
     });
     const up = () => {
+      clearInterval(moveTimer);
+      moveTimer = null;
       if (!downAt) return;
       const held = Date.now() - downAt;
       downAt = 0;
@@ -931,6 +945,13 @@
 
   window.setMicState = function(on) {
     micBtn.classList.toggle('listening', !!on);
+  };
+
+  window._cursorOn = false;
+  const cursorKeyEl = document.querySelector('[data-k="CURSOR"]');
+  window.setCursorState = function(on) {
+    window._cursorOn = !!on;
+    if (cursorKeyEl) cursorKeyEl.classList.toggle('cursor-on', window._cursorOn);
   };
 
   window.setReceiverState = function(state) {

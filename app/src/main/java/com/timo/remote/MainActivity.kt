@@ -124,6 +124,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setCursorState(active: Boolean) {
+        mainHandler.post {
+            webView.evaluateJavascript(
+                "if(window.setCursorState)window.setCursorState($active);", null,
+            )
+        }
+    }
+
     private fun showTip(msg: String) {
         mainHandler.post {
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
@@ -239,8 +247,7 @@ class MainActivity : AppCompatActivity() {
             }
             // 12. افتح ماوس -> CURSOR (481)
             t.contains("ماوس") || t.contains("موس") || t.contains("مؤشر") -> {
-                TelnetClient.KEY_CODES["CURSOR"]?.let { telnet.sendInstantToggle(it) }
-                showTip("تم: الماوس")
+                TelnetClient.KEY_CODES["CURSOR"]?.let { val on = telnet.sendInstantToggle(it); setCursorState(on); showTip(if (on) "تم: تشغيل الماوس" else "تم: إخفاء الماوس") }
             }
             // 13. افتح بيب -> PIP (68)
             t.contains("بيب") || t.contains("pip") -> {
@@ -326,9 +333,19 @@ class MainActivity : AppCompatActivity() {
             if (key == "CURSOR") {
                 if (eventType == "TAP" || eventType == "DOWN") {
                     vibrate(22)
-                    telnet.sendInstantToggle(code)
+                    val on = telnet.sendInstantToggle(code)
+                    setCursorState(on)
                 }
                 return
+            }
+            if (telnet.isCursorActive()) {
+                when (key) {
+                    "UP" -> { if (eventType == "DOWN" || eventType == "TAP") telnet.sendMouseMove(0, -28); return }
+                    "DOWN" -> { if (eventType == "DOWN" || eventType == "TAP") telnet.sendMouseMove(0, 28); return }
+                    "LEFT" -> { if (eventType == "DOWN" || eventType == "TAP") telnet.sendMouseMove(-28, 0); return }
+                    "RIGHT" -> { if (eventType == "DOWN" || eventType == "TAP") telnet.sendMouseMove(28, 0); return }
+                    "OK" -> { if (eventType == "DOWN" || eventType == "TAP") { vibrate(20); telnet.sendMouseClick() }; return }
+                }
             }
             when (eventType) {
                 "DOWN" -> {

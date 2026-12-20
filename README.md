@@ -1,4 +1,4 @@
-# Timo-Remote v1.8
+# Timo-Remote v1.9
 Standalone full-screen Icone Iron Pro Android remote (`com.timo.remote`) with permanent JKS signing (`app/timo-remote.jks`), live-verified `/dev/input/event0` scancodes, and Egyptian Arabic voice control (`RecognizerIntent`).
 - Permanent `timo-remote.jks` signing key for seamless in-place updates.
 - `EXIT` = `KEY_ESC` (`1`), `MENU` short = `KEY_MENU` (`139`), `MENU` long (`550ms`) = `KEY_F14` (`184`) recent apps.

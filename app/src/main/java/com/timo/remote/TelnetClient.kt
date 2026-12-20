@@ -191,7 +191,25 @@ class TelnetClient(
         }
     }
 
-    fun sendInstantToggle(code: Int) {
+    fun isCursorActive(): Boolean = cursorActive
+
+    fun sendMouseMove(dx: Int, dy: Int) {
+        val parts = mutableListOf<String>()
+        if (dx != 0) parts.add("sendevent /dev/input/event1 2 0 $dx")
+        if (dy != 0) parts.add("sendevent /dev/input/event1 2 1 $dy")
+        if (parts.isEmpty()) return
+        parts.add("sendevent /dev/input/event1 0 0 0")
+        sendRaw(parts.joinToString("; "))
+    }
+
+    fun sendMouseClick() {
+        sendRaw(
+            "sendevent /dev/input/event1 1 272 1; sendevent /dev/input/event1 0 0 0; " +
+            "sendevent /dev/input/event1 1 272 0; sendevent /dev/input/event1 0 0 0"
+        )
+    }
+
+    fun sendInstantToggle(code: Int): Boolean {
         // Hardware-verified Icone Iron Pro mouse toggle:
         // Show: KEY_FN_S (481) + tiny EV_REL REL_Y (-1) wake nudge on /dev/input/event1 ("Hi mouse")
         // Hide: KEY_FN_S (481)
@@ -205,6 +223,7 @@ class TelnetClient(
         } else {
             sendRaw(baseCmd)
         }
+        return turningOn
     }
 
     fun sendKeyEvent(code: Int, down: Boolean) {
