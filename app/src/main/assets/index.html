@@ -471,7 +471,8 @@
     font-weight: 600;
   }
 
-  .brand { cursor: pointer; }
+  .brand { cursor: pointer; padding: 6px 26px 4px; min-height: 36px; position: relative; z-index: 10; touch-action: manipulation; }
+  #tvBtn { touch-action: manipulation; }
   .brand:active { opacity: 0.72; }
   .about-body {
     padding: 22px 18px 20px;
@@ -929,7 +930,10 @@
   const brandBtn = document.getElementById('brandBtn');
   const fbBtn = document.getElementById('fbBtn');
 
-  brandBtn.addEventListener('click', () => aboutModal.classList.add('open'));
+  brandBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    aboutModal.classList.add('open');
+  });
   aboutClose.addEventListener('click', () => aboutModal.classList.remove('open'));
   aboutModal.addEventListener('click', (e) => {
     if (e.target === aboutModal) aboutModal.classList.remove('open');
@@ -955,34 +959,42 @@
     return closed;
   };
 
-  // TV: short press -> Voice Commands guide modal, long press (550ms) -> unlock launcher
+  // TV: short press -> Voice Commands guide modal (reliable click), long press (550ms) -> unlock launcher
   let tvTimer = null;
   let tvLongFired = false;
-  let tvActive = false;
-  tvBtn.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    try { tvBtn.setPointerCapture(e.pointerId); } catch (_) {}
-    tvActive = true;
+  let tvLastLongAt = 0;
+
+  function startTvHold() {
+    clearTimeout(tvTimer);
     tvLongFired = false;
     tvProgress.style.transition = 'width 0.55s linear';
     tvProgress.style.width = '100%';
     tvTimer = setTimeout(() => {
       tvLongFired = true;
+      tvLastLongAt = Date.now();
       sendKey('LAUNCHER_UNLOCK', 'TAP');
     }, 550);
-  });
-  const endTv = (cancelOnly) => {
-    if (!tvActive) return;
-    tvActive = false;
+  }
+  function stopTvHold() {
     clearTimeout(tvTimer);
     tvProgress.style.transition = 'width 0.1s ease';
     tvProgress.style.width = '0%';
-    if (!cancelOnly && !tvLongFired) {
-      voiceModal.classList.add('open');
+  }
+
+  tvBtn.addEventListener('touchstart', startTvHold, { passive: true });
+  tvBtn.addEventListener('touchend', stopTvHold, { passive: true });
+  tvBtn.addEventListener('touchcancel', stopTvHold, { passive: true });
+  tvBtn.addEventListener('mousedown', startTvHold);
+  tvBtn.addEventListener('mouseup', stopTvHold);
+  tvBtn.addEventListener('mouseleave', stopTvHold);
+  tvBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (tvLongFired || (Date.now() - tvLastLongAt < 800)) {
+      tvLongFired = false;
+      return;
     }
-  };
-  tvBtn.addEventListener('pointerup', () => endTv(false));
-  tvBtn.addEventListener('pointercancel', () => endTv(true));
+    voiceModal.classList.add('open');
+  });
 </script>
 </body>
 </html>
