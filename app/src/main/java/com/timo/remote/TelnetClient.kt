@@ -28,6 +28,7 @@ class TelnetClient(
     @Volatile private var out: BufferedOutputStream? = null
     private val scanning = AtomicBoolean(false)
     @Volatile private var lastScanMs: Long = 0L
+    @Volatile private var cursorActive: Boolean = false
 
     private fun isLocalIp(ip: String): Boolean {
         val parts = ip.split(".")
@@ -191,11 +192,19 @@ class TelnetClient(
     }
 
     fun sendInstantToggle(code: Int) {
-        // Exact <1ms atomic DOWN+UP pulse in one packet (matches physical KEY_FN_S / CURSOR toggle)
-        sendRaw(
+        // Hardware-verified Icone Iron Pro mouse toggle:
+        // Show: KEY_FN_S (481) + tiny EV_REL REL_Y (-1) wake nudge on /dev/input/event1 ("Hi mouse")
+        // Hide: KEY_FN_S (481)
+        val turningOn = !cursorActive
+        cursorActive = turningOn
+        val baseCmd =
             "sendevent /dev/input/event0 1 $code 1; sendevent /dev/input/event0 0 0 0; " +
             "sendevent /dev/input/event0 1 $code 0; sendevent /dev/input/event0 0 0 0"
-        )
+        if (turningOn) {
+            sendRaw("$baseCmd; sleep 0.1; sendevent /dev/input/event1 2 1 -1; sendevent /dev/input/event1 0 0 0")
+        } else {
+            sendRaw(baseCmd)
+        }
     }
 
     fun sendKeyEvent(code: Int, down: Boolean) {
