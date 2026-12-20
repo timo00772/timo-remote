@@ -387,6 +387,89 @@
     color: #22e58b;
     box-shadow: 0 0 12px rgba(34, 229, 139, 0.65), inset 0 0 0 1px rgba(34, 229, 139, 0.8);
   }
+
+  /* Voice Commands Modal (short press on TV) */
+  .voice-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 11, 13, 0.88);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    z-index: 9999;
+    direction: rtl;
+    backdrop-filter: blur(4px);
+  }
+  .voice-modal.open { display: flex; }
+  .voice-card {
+    width: 100%;
+    max-width: 390px;
+    max-height: 86dvh;
+    background: #191a1d;
+    border: 1px solid #30343b;
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
+  }
+  .voice-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    background: #222429;
+    border-bottom: 1px solid #30343b;
+    color: #e8edf2;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .voice-close {
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 8px;
+    background: #2f3238;
+    color: #d6dce3;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .voice-list {
+    padding: 10px 12px 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .voice-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+  .voice-cell {
+    background: #23252b;
+    border: 1px solid #32363f;
+    border-radius: 9px;
+    padding: 8px 9px;
+    color: #eef2f6;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    line-height: 1.3;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+  }
+  .voice-cell.act {
+    background: #1d2025;
+    color: #9ed9b8;
+    border-color: #2c3a35;
+    font-weight: 600;
+  }
 </style>
 </head>
 <body>
@@ -581,6 +664,35 @@
     </div>
   </div>
 
+  <div class="voice-modal" id="voiceModal">
+    <div class="voice-card" id="voiceCard">
+      <div class="voice-head">
+        <span>الأوامر الصوتية</span>
+        <button class="voice-close" id="voiceClose" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="voice-list">
+        <div class="voice-row"><div class="voice-cell">شغل قناة [رقم]</div><div class="voice-cell act">رقم القناة</div></div>
+        <div class="voice-row"><div class="voice-cell">اقفل الرسيفر / افتح الرسيفر</div><div class="voice-cell act">باور</div></div>
+        <div class="voice-row"><div class="voice-cell">افتح قائمة / منيو</div><div class="voice-cell act">القائمة</div></div>
+        <div class="voice-row"><div class="voice-cell">خروج / رجوع</div><div class="voice-cell act">خروج</div></div>
+        <div class="voice-row"><div class="voice-cell">افتح الخلفية / التطبيقات</div><div class="voice-cell act">فتح البرامج في الخلفية</div></div>
+        <div class="voice-row"><div class="voice-cell">افتح سات / الأقمار</div><div class="voice-cell act">FAVORITE</div></div>
+        <div class="voice-row"><div class="voice-cell">افتح في أو دي / أفلام</div><div class="voice-cell act">VOD</div></div>
+        <div class="voice-row"><div class="voice-cell">علي الصوت / وطي الصوت</div><div class="voice-cell act">الصوت ±٣</div></div>
+        <div class="voice-row"><div class="voice-cell">اكتم الصوت</div><div class="voice-cell act">كتم</div></div>
+        <div class="voice-row"><div class="voice-cell">القناة اللي بعدها / اللي قبلها</div><div class="voice-cell act">القناة ±١</div></div>
+        <div class="voice-row"><div class="voice-cell">موافق / أوكي</div><div class="voice-cell act">موافق</div></div>
+        <div class="voice-row"><div class="voice-cell">افتح ماوس</div><div class="voice-cell act">الماوس</div></div>
+        <div class="voice-row"><div class="voice-cell">افتح بيب</div><div class="voice-cell act">PIP</div></div>
+        <div class="voice-row"><div class="voice-cell">الترجمة</div><div class="voice-cell act">الترجمة</div></div>
+        <div class="voice-row"><div class="voice-cell">الدليل</div><div class="voice-cell act">EPG</div></div>
+        <div class="voice-row"><div class="voice-cell">راديو</div><div class="voice-cell act">تبديل راديو / تلفزيون</div></div>
+        <div class="voice-row"><div class="voice-cell">نوم</div><div class="voice-cell act">نوم</div></div>
+        <div class="voice-row"><div class="voice-cell">فك اللانشر</div><div class="voice-cell act">فك اللانشر</div></div>
+      </div>
+    </div>
+  </div>
+
 <script>
   // 100% live-verified /dev/input/event0 keymap from user's Icone Iron Pro (192.168.1.15)
   const KEY_MAP = {
@@ -620,10 +732,10 @@
     GREEN:          'KEY_F2',
     YELLOW:         'KEY_F3',
     BLUE:           'KEY_F4',
-    CURSOR:         'KEY_F9',
-    PIP:            'KEY_F8',
-    SUBTITLE:       'KEY_F10',
-    TELETEXT:       'KEY_FN_S',
+    CURSOR:         'KEY_FN_S',
+    PIP:            'KEY_F10',
+    SUBTITLE:       'KEY_F8',
+    TELETEXT:       'KEY_F9',
     'V.FORMAT':     'KEY_F5',
     RESOLUTION:     'KEY_FN_2',
     'RADIO/TV':     'KEY_TV',
@@ -708,9 +820,11 @@
   const menuProgress = document.getElementById('menuProgress');
   let menuTimer = null;
   let menuLongFired = false;
+  let menuActive = false;
   menuBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     try { menuBtn.setPointerCapture(e.pointerId); } catch (_) {}
+    menuActive = true;
     menuLongFired = false;
     menuProgress.style.transition = 'width 0.55s linear';
     menuProgress.style.width = '100%';
@@ -719,14 +833,16 @@
       sendKey('RECENT_APPS', 'TAP');
     }, 550);
   });
-  const endMenu = () => {
+  const endMenu = (cancelOnly) => {
+    if (!menuActive) return;
+    menuActive = false;
     clearTimeout(menuTimer);
     menuProgress.style.transition = 'width 0.1s ease';
     menuProgress.style.width = '0%';
-    if (!menuLongFired) sendKey('MENU', 'TAP');
+    if (!cancelOnly && !menuLongFired) sendKey('MENU', 'TAP');
   };
-  menuBtn.addEventListener('pointerup', endMenu);
-  menuBtn.addEventListener('pointercancel', endMenu);
+  menuBtn.addEventListener('pointerup', () => endMenu(false));
+  menuBtn.addEventListener('pointercancel', () => endMenu(true));
 
   // Mic button (replaces SOURCE): glows green while listening, off when finished
   const micBtn = document.getElementById('micBtn');
@@ -747,24 +863,49 @@
     else if (state === 'ON') led.classList.remove('off');
   };
 
-  // TV long-press (550ms) -> independent in-app Telnet launcher unlock
+  // Voice Help modal controls
+  const voiceModal = document.getElementById('voiceModal');
+  const voiceClose = document.getElementById('voiceClose');
+  voiceClose.addEventListener('click', () => voiceModal.classList.remove('open'));
+  voiceModal.addEventListener('click', (e) => {
+    if (e.target === voiceModal) voiceModal.classList.remove('open');
+  });
+  window.closeVoiceHelp = function() {
+    if (voiceModal.classList.contains('open')) {
+      voiceModal.classList.remove('open');
+      return true;
+    }
+    return false;
+  };
+
+  // TV: short press -> Voice Commands guide modal, long press (550ms) -> unlock launcher
   let tvTimer = null;
+  let tvLongFired = false;
+  let tvActive = false;
   tvBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    try { tvBtn.setPointerCapture(e.pointerId); } catch (_) {}
+    tvActive = true;
+    tvLongFired = false;
     tvProgress.style.transition = 'width 0.55s linear';
     tvProgress.style.width = '100%';
     tvTimer = setTimeout(() => {
+      tvLongFired = true;
       sendKey('LAUNCHER_UNLOCK', 'TAP');
     }, 550);
   });
-  const endTv = () => {
+  const endTv = (cancelOnly) => {
+    if (!tvActive) return;
+    tvActive = false;
     clearTimeout(tvTimer);
     tvProgress.style.transition = 'width 0.1s ease';
     tvProgress.style.width = '0%';
+    if (!cancelOnly && !tvLongFired) {
+      voiceModal.classList.add('open');
+    }
   };
-  tvBtn.addEventListener('pointerup', endTv);
-  tvBtn.addEventListener('pointercancel', endTv);
-  tvBtn.addEventListener('pointerleave', endTv);
+  tvBtn.addEventListener('pointerup', () => endTv(false));
+  tvBtn.addEventListener('pointercancel', () => endTv(true));
 </script>
 </body>
 </html>

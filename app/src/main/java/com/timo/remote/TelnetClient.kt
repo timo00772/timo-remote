@@ -192,10 +192,10 @@ class TelnetClient(private val host: String = "192.168.1.15", private val port: 
             "GREEN"       to 60,  // KEY_F2
             "YELLOW"      to 61,  // KEY_F3
             "BLUE"        to 62,  // KEY_F4 (hold=installed plugins)
-            "CURSOR"      to 67,  // KEY_F9 (mouse cursor)
-            "PIP"         to 66,  // KEY_F8
-            "SUBTITLE"    to 68,  // KEY_F10
-            "TELETEXT"    to 481, // KEY_FN_S
+            "CURSOR"      to 481, // KEY_FN_S (live-verified mouse cursor)
+            "PIP"         to 68,  // KEY_F10 (live-verified PIP)
+            "SUBTITLE"    to 66,  // KEY_F8 (live-verified SUBTITLE)
+            "TELETEXT"    to 67,  // KEY_F9 (live-verified TELETEXT)
             "V.FORMAT"    to 63,  // KEY_F5
             "RESOLUTION"  to 479, // KEY_FN_2
             "RADIO/TV"    to 377, // KEY_TV

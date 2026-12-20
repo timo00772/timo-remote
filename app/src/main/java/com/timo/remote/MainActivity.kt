@@ -15,6 +15,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
@@ -48,7 +49,7 @@ class MainActivity : AppCompatActivity() {
             telnet.checkStandby { state ->
                 mainHandler.post {
                     webView.evaluateJavascript(
-                        "if(window.setReceiverState)window.setReceiverState('$state');", null
+                        "if(window.setReceiverState)window.setReceiverState('$state');", null,
                     )
                 }
             }
@@ -80,13 +81,31 @@ class MainActivity : AppCompatActivity() {
             loadUrl("file:///android_asset/index.html")
         }
         setContentView(webView)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                webView.evaluateJavascript("if(window.closeVoiceHelp){window.closeVoiceHelp();}else{false;}") { res ->
+                    if (res != "true") {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                        isEnabled = true
+                    }
+                }
+            }
+        })
     }
 
     private fun setMicState(listening: Boolean) {
         mainHandler.post {
             webView.evaluateJavascript(
-                "if(window.setMicState)window.setMicState($listening);", null
+                "if(window.setMicState)window.setMicState($listening);", null,
             )
+        }
+    }
+
+    private fun showTip(msg: String) {
+        mainHandler.post {
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -102,64 +121,139 @@ class MainActivity : AppCompatActivity() {
             voiceLauncher.launch(intent)
         } catch (_: ActivityNotFoundException) {
             setMicState(false)
-            Toast.makeText(this, "خدمة المايك غير متوفرة", Toast.LENGTH_SHORT).show()
+            showTip("خدمة المايك غير متوفرة")
         }
     }
 
     private fun normalizeArabic(text: String): String {
         return text.lowercase()
+            .replace("َ", "").replace("ُ", "").replace("ِ", "")
+            .replace("ّ", "").replace("ْ", "").replace("ً", "")
+            .replace("ٌ", "").replace("ٍ", "")
             .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
             .replace("ة", "ه").replace("ى", "ي")
             .replace("٠", "0").replace("١", "1").replace("٢", "2").replace("٣", "3").replace("٤", "4")
             .replace("٥", "5").replace("٦", "6").replace("٧", "7").replace("٨", "8").replace("٩", "9")
+            .replace(Regex("\s+"), " ")
             .trim()
     }
 
     private fun handleVoiceCommand(raw: String) {
         val t = normalizeArabic(raw)
         val digits = t.filter { it.isDigit() }
-        // Pure or explicit channel number command
-        if (digits.isNotEmpty() && (t.all { it.isDigit() || it.isWhitespace() } ||
-            t.contains("قناه") || t.contains("رقم") || t.contains("هات"))) {
+
+        // 1. شغل قناة [رقم] (أو رقم مباشر)
+        if (digits.isNotEmpty() && (
+                t.all { it.isDigit() || it.isWhitespace() } ||
+                t.contains("قناه") || t.contains("رقم") || t.contains("شغل") || t.contains("هات")
+            )) {
             telnet.sendChannelNumber(digits)
+            showTip("تم: قناة $digits")
             return
         }
 
+        // Order matters to prevent substring collisions!
         when {
-            t.contains("لانشر") -> telnet.unlockLauncher()
-            t.contains("خلفيه") || t.contains("تطبيقات") || t.contains("مفتوحه") ->
-                TelnetClient.KEY_CODES["RECENT_APPS"]?.let { telnet.sendTap(it) }
-            t.contains("اشاره") || t.contains("سيجنال") ->
-                TelnetClient.KEY_CODES["INFO"]?.let { telnet.sendTap(it, 1300L) }
-            t.contains("بلوجن") || t.contains("بلاجن") || t.contains("اضافات") ->
-                TelnetClient.KEY_CODES["BLUE"]?.let { telnet.sendTap(it, 1300L) }
-            t.contains("معلومات") || t.contains("انفو") ->
-                TelnetClient.KEY_CODES["INFO"]?.let { telnet.sendTap(it) }
-            t.contains("علي") || t.contains("زود") || t.contains("اعلي") ->
-                repeat(3) { TelnetClient.KEY_CODES["VOL_UP"]?.let { telnet.sendTap(it, 120L) } }
-            t.contains("وطي") || t.contains("نقص") || t.contains("خفض") ->
-                repeat(3) { TelnetClient.KEY_CODES["VOL_DOWN"]?.let { telnet.sendTap(it, 120L) } }
-            t.contains("كتم") || t.contains("صامت") || t.contains("اكتم") ->
-                TelnetClient.KEY_CODES["MUTE"]?.let { telnet.sendTap(it) }
-            t.contains("منيو") || t.contains("قايمه") || t.contains("قائمه") ->
-                TelnetClient.KEY_CODES["MENU"]?.let { telnet.sendTap(it) }
-            t.contains("اكزت") || t.contains("خروج") || t.contains("رجوع") || t.contains("اقفل القايمه") ->
+            // 18. فك اللانشر
+            t.contains("لانشر") -> {
+                telnet.unlockLauncher()
+                showTip("تم: فك اللانشر")
+            }
+            // 4. خروج / رجوع (NO "اقفل القايمه" to avoid overlapping with MENU)
+            t.contains("خروج") || t.contains("رجوع") || t.contains("اكزت") -> {
                 TelnetClient.KEY_CODES["EXIT"]?.let { telnet.sendTap(it) }
-            t.contains("ريكال") || t.contains("السابقه") || t.contains("اخر القنوات") ->
-                TelnetClient.KEY_CODES["RECALL"]?.let { telnet.sendTap(it) }
-            t.contains("ماوس") || t.contains("موس") || t.contains("مؤشر") ->
-                TelnetClient.KEY_CODES["CURSOR"]?.let { telnet.sendTap(it) }
-            t.contains("دليل") || t.contains("جدول") || t.contains("برامج") ->
-                TelnetClient.KEY_CODES["EPG"]?.let { telnet.sendTap(it) }
-            t.contains("بعده") || t.contains("تاليه") || t.contains("قدام") ->
+                showTip("تم: خروج")
+            }
+            // 5. افتح الخلفية / التطبيقات / البرامج المفتوحة في الخلفية
+            t.contains("خلفيه") || t.contains("تطبيقات") || t.contains("برامج") || t.contains("مفتوحه") -> {
+                TelnetClient.KEY_CODES["RECENT_APPS"]?.let { telnet.sendTap(it) }
+                showTip("تم: فتح البرامج في الخلفية")
+            }
+            // 3. افتح قائمة / منيو
+            t.contains("منيو") || t.contains("قايمه") || t.contains("قائمه") -> {
+                TelnetClient.KEY_CODES["MENU"]?.let { telnet.sendTap(it) }
+                showTip("تم: القائمة")
+            }
+            // 6. افتح سات / الأقمار -> FAVORITE (364)
+            t.contains("سات") || t.contains("اقمار") || t.contains("قمر") -> {
+                TelnetClient.KEY_CODES["FAVORITE"]?.let { telnet.sendTap(it) }
+                showTip("تم: FAVORITE")
+            }
+            // 7. افتح في أو دي / أفلام -> VOD (187)
+            t.contains("في او دي") || t.contains("فود") || t.contains("vod") || t.contains("افلام") -> {
+                TelnetClient.KEY_CODES["VOD"]?.let { telnet.sendTap(it) }
+                showTip("تم: VOD")
+            }
+            // 8a. علي الصوت (avoid matching bare "على" -> "علي"!)
+            t.contains("علي الصوت") || t.contains("اعلي الصوت") || t.contains("زود الصوت") ||
+                t.contains("ارفع الصوت") || t.contains("زود") || t.contains("ارفع") || t == "علي" -> {
+                repeat(3) { TelnetClient.KEY_CODES["VOL_UP"]?.let { telnet.sendTap(it, 120L) } }
+                showTip("تم: الصوت +3")
+            }
+            // 8b. وطي الصوت
+            t.contains("وطي الصوت") || t.contains("نقص الصوت") || t.contains("خفض الصوت") ||
+                t.contains("وطي") || t.contains("نقص") || t.contains("خفض") -> {
+                repeat(3) { TelnetClient.KEY_CODES["VOL_DOWN"]?.let { telnet.sendTap(it, 120L) } }
+                showTip("تم: الصوت -3")
+            }
+            // 9. اكتم الصوت
+            t.contains("كتم") || t.contains("اكتم") || t.contains("صامت") -> {
+                TelnetClient.KEY_CODES["MUTE"]?.let { telnet.sendTap(it) }
+                showTip("تم: كتم")
+            }
+            // 10a. القناة اللي بعدها
+            t.contains("بعدها") || t.contains("بعده") || t.contains("تاليه") || t.contains("قدام") -> {
                 TelnetClient.KEY_CODES["CH_UP"]?.let { telnet.sendTap(it) }
-            t.contains("قبله") || t.contains("ورا") ->
+                showTip("تم: القناة التالية")
+            }
+            // 10b. القناة اللي قبلها
+            t.contains("قبلها") || t.contains("قبله") || t.contains("ورا") -> {
                 TelnetClient.KEY_CODES["CH_DOWN"]?.let { telnet.sendTap(it) }
-            t.contains("اوك") || t.contains("موافق") ->
+                showTip("تم: القناة السابقة")
+            }
+            // 11. موافق / أوكي
+            t.contains("موافق") || t.contains("اوكي") || t.contains("اوك") -> {
                 TelnetClient.KEY_CODES["OK"]?.let { telnet.sendTap(it) }
-            t.contains("اقفل") || t.contains("طفي") || t.contains("اطفي") || t.contains("شغل") || t.contains("افتح") ->
+                showTip("تم: موافق")
+            }
+            // 12. افتح ماوس -> CURSOR (481)
+            t.contains("ماوس") || t.contains("موس") || t.contains("مؤشر") -> {
+                TelnetClient.KEY_CODES["CURSOR"]?.let { telnet.sendTap(it) }
+                showTip("تم: الماوس")
+            }
+            // 13. افتح بيب -> PIP (68)
+            t.contains("بيب") || t.contains("pip") -> {
+                TelnetClient.KEY_CODES["PIP"]?.let { telnet.sendTap(it) }
+                showTip("تم: PIP")
+            }
+            // 14. الترجمة -> SUBTITLE (66)
+            t.contains("ترجمه") || t.contains("سبتايتل") -> {
+                TelnetClient.KEY_CODES["SUBTITLE"]?.let { telnet.sendTap(it) }
+                showTip("تم: الترجمة")
+            }
+            // 15. الدليل -> EPG (362)
+            t.contains("دليل") || t.contains("epg") -> {
+                TelnetClient.KEY_CODES["EPG"]?.let { telnet.sendTap(it) }
+                showTip("تم: EPG")
+            }
+            // 16. راديو -> toggle RADIO/TV (377)
+            t.contains("راديو") -> {
+                TelnetClient.KEY_CODES["RADIO/TV"]?.let { telnet.sendTap(it) }
+                showTip("تم: تبديل راديو / تلفزيون")
+            }
+            // 17. نوم -> SLEEP (64)
+            t.contains("نوم") || t.contains("سليب") -> {
+                TelnetClient.KEY_CODES["SLEEP"]?.let { telnet.sendTap(it) }
+                showTip("تم: نوم")
+            }
+            // 2. اقفل الرسيفر / افتح الرسيفر -> POWER (116)
+            t.contains("اقفل الرسيفر") || t.contains("اطفي الرسيفر") || t.contains("طفي الرسيفر") ||
+                t.contains("افتح الرسيفر") || t.contains("شغل الرسيفر") || t.contains("باور") ||
+                t == "اقفل" || t == "اطفي" || t == "طفي" -> {
                 TelnetClient.KEY_CODES["POWER"]?.let { telnet.sendTap(it) }
-            else -> Toast.makeText(this, "أمر غير معروف: $raw", Toast.LENGTH_SHORT).show()
+                showTip("تم: باور")
+            }
+            else -> showTip("أمر غير معروف: $raw")
         }
     }
 
