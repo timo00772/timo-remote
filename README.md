@@ -1,7 +1,8 @@
-# Timo-Remote v1.2
-Standalone full-screen Icone Iron Pro Android remote (`com.timo.remote`) using live-verified `/dev/input/event0` scancodes over persistent LAN Telnet (`TCP_NODELAY`).
-- Zero Termux dependency.
-- Exact `DOWN` -> hold -> `UP` timing.
-- Native `RECALL` (`0x02f0` / `752`): 1 press = ~14 last channels, 2 presses = toggle last 2 channels.
-- `CURSOR` (`KEY_F9`), `VOD` (`KEY_F17`), `IP/SAT` (`KEY_F18`), `EXIT` (`KEY_F14`).
+# Timo-Remote v1.3
+Standalone full-screen Icone Iron Pro Android remote (`com.timo.remote`) with permanent JKS signing (`app/timo-remote.jks`), live-verified `/dev/input/event0` scancodes, and Egyptian Arabic voice control (`RecognizerIntent`).
+- Permanent `timo-remote.jks` signing key for seamless in-place updates.
+- `EXIT` = `KEY_ESC` (`1`), `MENU` short = `KEY_MENU` (`139`), `MENU` long (`550ms`) = `KEY_F14` (`184`) recent apps.
+- `RECALL` = `0x02f0` (`752`) native, `CURSOR` = `KEY_F9` (`67`), `VOD` = `KEY_F17` (`187`), `IP/SAT` = `KEY_F18` (`188`).
+- `setPointerCapture` so long holds on `INFO` (signal), `BLUE` (plugins), `MENU`, `VOL`, `CH` never slip early.
+- `SOURCE` replaced with `🎤 Mic` (`ar-EG` voice commands + green listening glow).
 - `TV` long-press (`550ms`): independent in-app Telnet launcher unlock.

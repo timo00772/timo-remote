@@ -11,16 +11,26 @@ android {
         applicationId = "com.timo.remote"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
+    }
+
+    signingConfigs {
+        create("permanent") {
+            storeFile = file("timo-remote.jks")
+            storePassword = "TimoRemote2026!"
+            keyAlias = "timoremote"
+            keyPassword = "TimoRemote2026!"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("permanent")
         }
         debug {
-            applicationIdSuffix = ""
+            signingConfig = signingConfigs.getByName("permanent")
         }
     }
 

@@ -381,6 +381,12 @@
     flex-shrink: 0;
   }
   .brand svg { margin-top: 2px; }
+
+  #micBtn.listening {
+    background: rgba(34, 229, 139, 0.24);
+    color: #22e58b;
+    box-shadow: 0 0 12px rgba(34, 229, 139, 0.65), inset 0 0 0 1px rgba(34, 229, 139, 0.8);
+  }
 </style>
 </head>
 <body>
@@ -399,7 +405,7 @@
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
         <span>STB</span>
       </button>
-      <button data-k="SOURCE">SOURCE</button>
+      <button id="micBtn">🎤 Mic</button>
     </div>
 
     <!-- 2. Numpad -->
@@ -429,9 +435,10 @@
           <span>RECALL</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
         </button>
-        <button class="key bl" data-k="MENU">
+        <button class="key bl" id="menuBtn">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 12h8M8 15h6"/></svg>
           <span>MENU</span>
+          <span class="tv-progress" id="menuProgress"></span>
         </button>
         <button class="key br" data-k="EXIT">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 4h4v16h-4"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h10"/></svg>
@@ -594,7 +601,8 @@
     INFO:           'KEY_INFO',
     RECALL:         '0x02f0', // dec 752: 1 press = ~14 last channels, 2 quick presses = toggle last 2
     MENU:           'KEY_MENU',
-    EXIT:           'KEY_F14',
+    EXIT:           'KEY_ESC',
+    RECENT_APPS:    'KEY_F14',
     UP:             'KEY_UP',
     DOWN:           'KEY_DOWN',
     LEFT:           'KEY_LEFT',
@@ -668,19 +676,19 @@
         setTimeout(() => led.classList.remove('flash'), 100);
       }
     }
-    
     window.lastRemoteAction = { key, code, eventType, ts: Date.now() };
     if (window.TimoNative && window.TimoNative.sendKey) {
       window.TimoNative.sendKey(key, eventType);
     }
   }
 
-  // Real DOWN -> hold -> UP (no value=2 repeat on Hi3798MV200)
+  // Real DOWN -> hold -> UP with setPointerCapture (no early drop on INFO/BLUE/VOL/CH)
   document.querySelectorAll('[data-k]').forEach(el => {
     const k = el.dataset.k;
     let downAt = 0;
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
       downAt = Date.now();
       sendKey(k, 'DOWN');
     });
@@ -693,8 +701,51 @@
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
-    el.addEventListener('pointerleave', up);
   });
+
+  // MENU: short -> KEY_MENU (139), long (550ms) -> KEY_F14 (184) recent apps
+  const menuBtn = document.getElementById('menuBtn');
+  const menuProgress = document.getElementById('menuProgress');
+  let menuTimer = null;
+  let menuLongFired = false;
+  menuBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { menuBtn.setPointerCapture(e.pointerId); } catch (_) {}
+    menuLongFired = false;
+    menuProgress.style.transition = 'width 0.55s linear';
+    menuProgress.style.width = '100%';
+    menuTimer = setTimeout(() => {
+      menuLongFired = true;
+      sendKey('RECENT_APPS', 'TAP');
+    }, 550);
+  });
+  const endMenu = () => {
+    clearTimeout(menuTimer);
+    menuProgress.style.transition = 'width 0.1s ease';
+    menuProgress.style.width = '0%';
+    if (!menuLongFired) sendKey('MENU', 'TAP');
+  };
+  menuBtn.addEventListener('pointerup', endMenu);
+  menuBtn.addEventListener('pointercancel', endMenu);
+
+  // Mic button (replaces SOURCE): glows green while listening, off when finished
+  const micBtn = document.getElementById('micBtn');
+  micBtn.addEventListener('click', () => {
+    if (window.TimoNative && window.TimoNative.startVoice) {
+      window.TimoNative.startVoice();
+    } else {
+      micBtn.classList.toggle('listening');
+    }
+  });
+
+  window.setMicState = function(on) {
+    micBtn.classList.toggle('listening', !!on);
+  };
+
+  window.setReceiverState = function(state) {
+    if (state === 'OFF') led.classList.add('off');
+    else if (state === 'ON') led.classList.remove('off');
+  };
 
   // TV long-press (550ms) -> independent in-app Telnet launcher unlock
   let tvTimer = null;
@@ -714,14 +765,6 @@
   tvBtn.addEventListener('pointerup', endTv);
   tvBtn.addEventListener('pointercancel', endTv);
   tvBtn.addEventListener('pointerleave', endTv);
-
-  window.setReceiverState = function(state) {
-    if (state === 'OFF') {
-      led.classList.add('off');
-    } else if (state === 'ON') {
-      led.classList.remove('off');
-    }
-  };
 </script>
 </body>
 </html>
