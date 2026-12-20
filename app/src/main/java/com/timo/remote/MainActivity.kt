@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -11,6 +12,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.RecognizerIntent
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -69,14 +71,27 @@ class MainActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("timo_remote", Context.MODE_PRIVATE)
         val ip = prefs.getString("receiver_ip", "192.168.1.15") ?: "192.168.1.15"
-        telnet = TelnetClient(ip, 23)
+        telnet = TelnetClient(ip, 23) { foundIp ->
+            prefs.edit().putString("receiver_ip", foundIp).apply()
+            showTip("تم الاتصال بالرسيفر: $foundIp")
+        }
 
         webView = WebView(this).apply {
             setBackgroundColor(0xFF191A1D.toInt())
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            webViewClient = WebViewClient()
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    val url = request?.url?.toString().orEmpty()
+                    return !url.startsWith("file:///android_asset/")
+                }
+            }
             addJavascriptInterface(RemoteBridge(), "TimoNative")
             loadUrl("file:///android_asset/index.html")
         }
@@ -84,7 +99,7 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                webView.evaluateJavascript("if(window.closeVoiceHelp){window.closeVoiceHelp();}else{false;}") { res ->
+                webView.evaluateJavascript("if(window.closeAllModals){window.closeAllModals();}else{false;}") { res ->
                     if (res != "true") {
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
@@ -273,6 +288,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class RemoteBridge {
+        @JavascriptInterface
+        fun openFacebook() {
+            mainHandler.post {
+                try {
+                    val intent = Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://www.facebook.com/share/1K9nhi8CSa/")
+                    )
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    showTip("تعذّر فتح رابط فيسبوك")
+                }
+            }
+        }
+
         @JavascriptInterface
         fun startVoice() {
             vibrate(25)

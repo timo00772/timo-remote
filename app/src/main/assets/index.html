@@ -470,6 +470,46 @@
     border-color: #2c3a35;
     font-weight: 600;
   }
+
+  .brand { cursor: pointer; }
+  .brand:active { opacity: 0.72; }
+  .about-body {
+    padding: 22px 18px 20px;
+    text-align: center;
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .about-dua {
+    color: #f0f4f8;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .about-name {
+    color: #9ed9b8;
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .fb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 22px;
+    border: none;
+    border-radius: 12px;
+    background: #1877f2;
+    color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(24, 119, 242, 0.35);
+  }
+  .fb-btn:active { transform: scale(0.97); }
 </style>
 </head>
 <body>
@@ -655,7 +695,7 @@
     </div>
 
     <!-- 8. Bottom icone Logo -->
-    <div class="brand">
+    <div class="brand" id="brandBtn" role="button" aria-label="عن التطبيق">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
         <circle cx="12" cy="11" r="7"/>
         <path d="M12 11v9"/>
@@ -689,6 +729,20 @@
         <div class="voice-row"><div class="voice-cell">راديو</div><div class="voice-cell act">تبديل راديو / تلفزيون</div></div>
         <div class="voice-row"><div class="voice-cell">نوم</div><div class="voice-cell act">نوم</div></div>
         <div class="voice-row"><div class="voice-cell">فك اللانشر</div><div class="voice-cell act">فك اللانشر</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="voice-modal" id="aboutModal">
+    <div class="voice-card">
+      <div class="voice-head">
+        <span>Timo-Remote</span>
+        <button class="voice-close" id="aboutClose" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="about-body">
+        <div class="about-dua">نسألكم الدعاء</div>
+        <div class="about-name">أخوكم تامر مجدي</div>
+        <button class="fb-btn" id="fbBtn">حسابي على فيسبوك</button>
       </div>
     </div>
   </div>
@@ -870,12 +924,35 @@
   voiceModal.addEventListener('click', (e) => {
     if (e.target === voiceModal) voiceModal.classList.remove('open');
   });
-  window.closeVoiceHelp = function() {
+  const aboutModal = document.getElementById('aboutModal');
+  const aboutClose = document.getElementById('aboutClose');
+  const brandBtn = document.getElementById('brandBtn');
+  const fbBtn = document.getElementById('fbBtn');
+
+  brandBtn.addEventListener('click', () => aboutModal.classList.add('open'));
+  aboutClose.addEventListener('click', () => aboutModal.classList.remove('open'));
+  aboutModal.addEventListener('click', (e) => {
+    if (e.target === aboutModal) aboutModal.classList.remove('open');
+  });
+  fbBtn.addEventListener('click', () => {
+    if (window.TimoNative && window.TimoNative.openFacebook) {
+      window.TimoNative.openFacebook();
+    } else {
+      window.open('https://www.facebook.com/share/1K9nhi8CSa/', '_blank');
+    }
+  });
+
+  window.closeAllModals = function() {
+    let closed = false;
     if (voiceModal.classList.contains('open')) {
       voiceModal.classList.remove('open');
-      return true;
+      closed = true;
     }
-    return false;
+    if (aboutModal.classList.contains('open')) {
+      aboutModal.classList.remove('open');
+      closed = true;
+    }
+    return closed;
   };
 
   // TV: short press -> Voice Commands guide modal, long press (550ms) -> unlock launcher

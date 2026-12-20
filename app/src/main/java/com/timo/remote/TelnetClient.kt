@@ -2,23 +2,139 @@ package com.timo.remote
 
 import java.io.BufferedOutputStream
 import java.io.InputStream
+import java.net.Inet4Address
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.Socket
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Persistent LAN-only Telnet client (TCP_NODELAY) for Icone Iron Pro (Hi3798MV200).
+ * Auto-discovers any Icone receiver on the local Wi-Fi /24 subnet when saved IP is unreachable.
  * Uses live-verified /dev/input/event0 ("Hi keyboard") EV_KEY scancodes with real
  * DOWN (1) -> duration -> UP (0) timing because the kernel does not emit value=2 repeats.
  */
-class TelnetClient(private val host: String = "192.168.1.15", private val port: Int = 23) {
+class TelnetClient(
+    @Volatile var host: String = "192.168.1.15",
+    private val port: Int = 23,
+    private val onIpChanged: ((String) -> Unit)? = null
+) {
 
     private val executor = Executors.newSingleThreadExecutor()
     @Volatile private var socket: Socket? = null
     @Volatile private var out: BufferedOutputStream? = null
+    private val scanning = AtomicBoolean(false)
+    @Volatile private var lastScanMs: Long = 0L
 
     private fun isLocalIp(ip: String): Boolean {
-        return ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.")
+        val parts = ip.split(".")
+        if (parts.size != 4) return false
+        val a = parts[0].toIntOrNull() ?: return false
+        val b = parts[1].toIntOrNull() ?: return false
+        val c = parts[2].toIntOrNull() ?: return false
+        val d = parts[3].toIntOrNull() ?: return false
+        if (a !in 0..255 || b !in 0..255 || c !in 0..255 || d !in 0..255) return false
+        return when {
+            a == 10 -> true
+            a == 192 && b == 168 -> true
+            a == 172 && b in 16..31 -> true
+            else -> false
+        }
+    }
+
+    private fun getLocalSubnetPrefix(): String? {
+        return try {
+            val ifaces = NetworkInterface.getNetworkInterfaces() ?: return null
+            while (ifaces.hasMoreElements()) {
+                val iface = ifaces.nextElement()
+                if (!iface.isUp || iface.isLoopback) continue
+                val addrs = iface.inetAddresses
+                while (addrs.hasMoreElements()) {
+                    val addr = addrs.nextElement()
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        val ip = addr.hostAddress ?: continue
+                        if (isLocalIp(ip)) {
+                            return ip.substringBeforeLast(".")
+                        }
+                    }
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun isIconeReceiver(candidateIp: String): Boolean {
+        var s: Socket? = null
+        return try {
+            s = Socket()
+            s.connect(InetSocketAddress(candidateIp, port), 450)
+            s.soTimeout = 700
+            val inp = s.getInputStream()
+            val o = s.getOutputStream()
+            Thread.sleep(90)
+            if (inp.available() > 0) inp.skip(inp.available().toLong())
+            o.write("grep -m1 RunStatus /proc/msp/hdmi0\n".toByteArray(Charsets.UTF_8))
+            o.flush()
+            Thread.sleep(180)
+            val buf = ByteArray(1024)
+            val n = if (inp.available() > 0) inp.read(buf) else 0
+            if (n <= 0) return false
+            val text = String(buf, 0, n, Charsets.UTF_8)
+            text.contains("RunStatus") || text.contains("Hi3798") || text.contains("OPEN STOP") || text.contains("START")
+        } catch (_: Exception) {
+            false
+        } finally {
+            try { s?.close() } catch (_: Exception) {}
+        }
+    }
+
+    fun discoverAsync(force: Boolean = false, onFound: ((String?) -> Unit)? = null) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastScanMs < 15_000L) return
+        if (!scanning.compareAndSet(false, true)) return
+        lastScanMs = now
+
+        Thread {
+            try {
+                val prefix = getLocalSubnetPrefix()
+                if (prefix == null) {
+                    onFound?.invoke(null)
+                    return@Thread
+                }
+                val found = AtomicReference<String?>(null)
+                val pool = Executors.newFixedThreadPool(32)
+                for (i in 1..254) {
+                    val ip = "$prefix.$i"
+                    pool.execute {
+                        if (found.get() != null) return@execute
+                        if (isIconeReceiver(ip)) {
+                            if (found.compareAndSet(null, ip)) {
+                                pool.shutdownNow()
+                            }
+                        }
+                    }
+                }
+                pool.shutdown()
+                try {
+                    pool.awaitTermination(5, TimeUnit.SECONDS)
+                } catch (_: InterruptedException) {}
+
+                val newIp = found.get()
+                if (newIp != null && newIp != host) {
+                    host = newIp
+                    closeQuietly()
+                    onIpChanged?.invoke(newIp)
+                }
+                onFound?.invoke(newIp)
+            } finally {
+                scanning.set(false)
+            }
+        }.start()
     }
 
     private fun ensureConnected(): Boolean {
@@ -28,7 +144,7 @@ class TelnetClient(private val host: String = "192.168.1.15", private val port: 
         return try {
             val ns = Socket()
             ns.tcpNoDelay = true
-            ns.connect(InetSocketAddress(host, port), 1800)
+            ns.connect(InetSocketAddress(host, port), 1400)
             ns.soTimeout = 1500
             val o = BufferedOutputStream(ns.getOutputStream())
             socket = ns
@@ -48,7 +164,10 @@ class TelnetClient(private val host: String = "192.168.1.15", private val port: 
 
     fun sendRaw(cmd: String) {
         executor.execute {
-            if (!ensureConnected()) return@execute
+            if (!ensureConnected()) {
+                discoverAsync()
+                return@execute
+            }
             try {
                 val bytes = (cmd.trim() + "\n").toByteArray(Charsets.UTF_8)
                 out?.write(bytes)
@@ -62,7 +181,10 @@ class TelnetClient(private val host: String = "192.168.1.15", private val port: 
                         out?.flush()
                     } catch (_: Exception) {
                         closeQuietly()
+                        discoverAsync()
                     }
+                } else {
+                    discoverAsync()
                 }
             }
         }
@@ -75,7 +197,10 @@ class TelnetClient(private val host: String = "192.168.1.15", private val port: 
 
     fun sendTap(code: Int, holdMs: Long = 210L) {
         executor.execute {
-            if (!ensureConnected()) return@execute
+            if (!ensureConnected()) {
+                discoverAsync()
+                return@execute
+            }
             try {
                 val downCmd = "sendevent /dev/input/event0 1 $code 1; sendevent /dev/input/event0 0 0 0\n"
                 val upCmd = "sendevent /dev/input/event0 1 $code 0; sendevent /dev/input/event0 0 0 0\n"
@@ -86,13 +211,17 @@ class TelnetClient(private val host: String = "192.168.1.15", private val port: 
                 out?.flush()
             } catch (_: Exception) {
                 closeQuietly()
+                discoverAsync()
             }
         }
     }
 
     fun sendChannelNumber(digits: String) {
         executor.execute {
-            if (!ensureConnected()) return@execute
+            if (!ensureConnected()) {
+                discoverAsync()
+                return@execute
+            }
             try {
                 for (ch in digits) {
                     val code = KEY_CODES[ch.toString()] ?: continue
@@ -107,6 +236,7 @@ class TelnetClient(private val host: String = "192.168.1.15", private val port: 
                 }
             } catch (_: Exception) {
                 closeQuietly()
+                discoverAsync()
             }
         }
     }
@@ -126,16 +256,17 @@ class TelnetClient(private val host: String = "192.168.1.15", private val port: 
             try {
                 if (!ensureConnected()) {
                     onResult("DISCONNECTED")
+                    discoverAsync()
                     return@execute
                 }
                 val inp = socket?.getInputStream() ?: return@execute
                 while (inp.available() > 0) inp.skip(inp.available().toLong())
-                out?.write("grep -m1 RunStatus /proc/msp/hdmi0\n".toByteArray())
+                out?.write("grep -m1 RunStatus /proc/msp/hdmi0\n".toByteArray(Charsets.UTF_8))
                 out?.flush()
                 Thread.sleep(160)
                 val buf = ByteArray(512)
                 val n = if (inp.available() > 0) inp.read(buf) else 0
-                val text = if (n > 0) String(buf, 0, n) else ""
+                val text = if (n > 0) String(buf, 0, n, Charsets.UTF_8) else ""
                 when {
                     text.contains("OPEN STOP") -> onResult("OFF")
                     text.contains("START") -> onResult("ON")
@@ -143,6 +274,7 @@ class TelnetClient(private val host: String = "192.168.1.15", private val port: 
                 }
             } catch (_: Exception) {
                 onResult("DISCONNECTED")
+                discoverAsync()
             }
         }
     }
