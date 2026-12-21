@@ -29,17 +29,17 @@ jobs:
         run: gradle assembleRelease --no-daemon
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk Timo-Remote-v2.2.apk
+        run: cp app/build/outputs/apk/release/app-release.apk Timo-Remote-v2.2.1.apk
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Timo-Remote-v2.2
-          path: Timo-Remote-v2.2.apk
+          name: Timo-Remote-v2.2.1
+          path: Timo-Remote-v2.2.1.apk
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.2-${{ github.run_number }}
-          name: Timo-Remote v2.2
-          files: Timo-Remote-v2.2.apk
+          tag_name: v2.2.1-${{ github.run_number }}
+          name: Timo-Remote v2.2.1
+          files: Timo-Remote-v2.2.1.apk

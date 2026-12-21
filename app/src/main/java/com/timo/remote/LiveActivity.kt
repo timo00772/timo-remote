@@ -62,6 +62,7 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.decorView.layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -146,7 +147,7 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
         glassViews.add(liveChip)
         topBar.addView(liveChip, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.LEFT or Gravity.CENTER_VERTICAL
         ))
 
         val topRight = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -161,7 +162,7 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
         topRight.addView(tuneBtn)
         topRight.addView(closeBtn)
         topBar.addView(topRight, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.RIGHT or Gravity.CENTER_VERTICAL
         ))
         wrap.addView(topBar, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP
@@ -188,7 +189,7 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
             addView(seek, LinearLayout.LayoutParams(dp(160), LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         wrap.addView(tuningBox, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.RIGHT
         ).apply { topMargin = dp(58); marginEnd = dp(18) })
 
         // Left rail: SAT & MENU
@@ -202,7 +203,7 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
             addView(menu)
         }
         wrap.addView(leftCol, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.LEFT or Gravity.CENTER_VERTICAL
         ).apply { marginStart = dp(20) })
 
         // Right rail: Circular D-Pad ONLY (UP/DOWN = CH, LEFT/RIGHT = VOL, OK)
@@ -223,8 +224,8 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
         dirBtn("▲", "UP", Gravity.TOP or Gravity.CENTER_HORIZONTAL, 56, 44)
         dirBtn("▼", "DOWN", Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 56, 44)
-        dirBtn("◄", "LEFT", Gravity.START or Gravity.CENTER_VERTICAL, 44, 56)
-        dirBtn("►", "RIGHT", Gravity.END or Gravity.CENTER_VERTICAL, 44, 56)
+        dirBtn("◄", "LEFT", Gravity.LEFT or Gravity.CENTER_VERTICAL, 44, 56)
+        dirBtn("►", "RIGHT", Gravity.RIGHT or Gravity.CENTER_VERTICAL, 44, 56)
         val okBtn = TextView(this).apply {
             text = "OK"
             setTextColor(Color.WHITE)
@@ -234,7 +235,7 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
             setOnClickListener { vibrate(20); sendKey("OK"); resetHideTimer() }
         }
         dpad.addView(okBtn, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
-        wrap.addView(dpad, FrameLayout.LayoutParams(dpadSize, dpadSize, Gravity.END or Gravity.CENTER_VERTICAL).apply {
+        wrap.addView(dpad, FrameLayout.LayoutParams(dpadSize, dpadSize, Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply {
             marginEnd = dp(20)
         })
 
