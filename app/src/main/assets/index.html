@@ -527,6 +527,25 @@
     box-shadow: 0 6px 18px rgba(24, 119, 242, 0.35);
   }
   .fb-btn:active { transform: scale(0.97); }
+  .numpad .key.live-key {
+    flex-direction: row;
+    gap: 5px;
+    color: #fff;
+    font-size: clamp(10px, 2.9vw, 12.5px);
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    background: linear-gradient(180deg, #b83232 0%, #861d1d 100%);
+    box-shadow: 0 2px 0 #111214, inset 0 1px 0 rgba(255,255,255,0.22);
+  }
+  .live-dot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 50%;
+    background: #fff;
+    animation: livePulse 1.3s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  @keyframes livePulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.75)} }
 </style>
 </head>
 <body>
@@ -561,7 +580,7 @@
       <button class="key" data-k="9">9</button>
       <button class="key lbl" data-k="IP/SAT">IP/SAT</button>
       <button class="key" data-k="0">0</button>
-      <button class="key lbl" data-k="VOD">VOD</button>
+      <button class="key live-key" id="liveBtn" type="button" aria-label="LIVE"><span class="live-dot"></span><span>LIVE</span></button>
     </div>
 
     <!-- 3. Navigation -->
@@ -734,7 +753,7 @@
         <div class="voice-row"><div class="voice-cell">خروج / رجوع</div><div class="voice-cell act">خروج</div></div>
         <div class="voice-row"><div class="voice-cell">افتح الخلفية / التطبيقات</div><div class="voice-cell act">فتح البرامج في الخلفية</div></div>
         <div class="voice-row"><div class="voice-cell">افتح سات / الأقمار</div><div class="voice-cell act">FAVORITE</div></div>
-        <div class="voice-row"><div class="voice-cell">افتح في أو دي / أفلام</div><div class="voice-cell act">VOD</div></div>
+        <div class="voice-row"><div class="voice-cell">لايف / بث / مباشر</div><div class="voice-cell act">البث الحي</div></div>
         <div class="voice-row"><div class="voice-cell">علي الصوت / وطي الصوت</div><div class="voice-cell act">الصوت ±٣</div></div>
         <div class="voice-row"><div class="voice-cell">اكتم الصوت</div><div class="voice-cell act">كتم</div></div>
         <div class="voice-row"><div class="voice-cell">القناة اللي بعدها / اللي قبلها</div><div class="voice-cell act">القناة ±١</div></div>
@@ -1036,6 +1055,13 @@
     }
     voiceModal.classList.add('open');
   });
+  const liveBtn = document.getElementById('liveBtn');
+  if (liveBtn) {
+    liveBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (window.TimoNative && window.TimoNative.openLive) window.TimoNative.openLive();
+    });
+  }
 </script>
 </body>
 </html>

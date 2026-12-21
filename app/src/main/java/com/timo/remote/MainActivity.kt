@@ -208,10 +208,12 @@ class MainActivity : AppCompatActivity() {
                 TelnetClient.KEY_CODES["FAVORITE"]?.let { telnet.sendTap(it) }
                 showTip("تم: FAVORITE")
             }
-            // 7. افتح في أو دي / أفلام -> VOD (187)
-            t.contains("في او دي") || t.contains("فود") || t.contains("vod") || t.contains("افلام") -> {
-                TelnetClient.KEY_CODES["VOD"]?.let { telnet.sendTap(it) }
-                showTip("تم: VOD")
+            // 7. لايف / بث / مباشر -> LiveActivity
+            t.contains("لايف") || t.contains("بث") || t.contains("مباشر") -> {
+                val i = Intent(this, LiveActivity::class.java)
+                i.putExtra("receiver_ip", telnet.host)
+                startActivity(i)
+                showTip("تم: البث الحي")
             }
             // 8a. علي الصوت (avoid matching bare "على" -> "علي"!)
             t.contains("علي الصوت") || t.contains("اعلي الصوت") || t.contains("زود الصوت") ||
@@ -269,10 +271,10 @@ class MainActivity : AppCompatActivity() {
                 TelnetClient.KEY_CODES["RADIO/TV"]?.let { telnet.sendTap(it) }
                 showTip("تم: تبديل راديو / تلفزيون")
             }
-            // 17. نوم -> SLEEP (64)
+            // 17. نوم -> SLEEP (64) x2 (1st wakes OSD, 2nd +10 min)
             t.contains("نوم") || t.contains("سليب") -> {
-                TelnetClient.KEY_CODES["SLEEP"]?.let { telnet.sendTap(it) }
-                showTip("تم: نوم")
+                repeat(2) { TelnetClient.KEY_CODES["SLEEP"]?.let { telnet.sendTap(it, 120L) } }
+                showTip("تم: نوم +10")
             }
             // 2. اقفل الرسيفر / افتح الرسيفر -> POWER (116)
             t.contains("اقفل الرسيفر") || t.contains("اطفي الرسيفر") || t.contains("طفي الرسيفر") ||
@@ -301,6 +303,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class RemoteBridge {
+        @JavascriptInterface
+        fun openLive() {
+            vibrate(25)
+            mainHandler.post {
+                val i = Intent(this@MainActivity, LiveActivity::class.java)
+                i.putExtra("receiver_ip", telnet.host)
+                startActivity(i)
+            }
+        }
+
         @JavascriptInterface
         fun openFacebook() {
             mainHandler.post {
