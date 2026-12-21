@@ -25,6 +25,7 @@ class TelnetClient(
 
     private val executor = Executors.newSingleThreadExecutor()
     @Volatile private var socket: Socket? = null
+    @Volatile private var lastCmdMs: Long = 0L
     @Volatile private var out: BufferedOutputStream? = null
     private val scanning = AtomicBoolean(false)
     @Volatile private var lastScanMs: Long = 0L
@@ -126,11 +127,12 @@ class TelnetClient(
                 } catch (_: InterruptedException) {}
 
                 val newIp = found.get()
-                if (newIp != null && newIp != host) {
-                    host = newIp
-                    closeQuietly()
-                    onIpChanged?.invoke(newIp)
-                }
+                if (newIp != null) {
+                val ch = newIp != host
+                host = newIp
+                closeQuietly()
+                if (ch) onIpChanged?.invoke(newIp)
+            }
                 onFound?.invoke(newIp)
             } finally {
                 scanning.set(false)
@@ -141,15 +143,21 @@ class TelnetClient(
     private fun ensureConnected(): Boolean {
         if (!isLocalIp(host)) return false
         val s = socket
-        if (s != null && s.isConnected && !s.isClosed) return true
+        if (s != null && s.isConnected && !s.isClosed && !s.isInputShutdown && !s.isOutputShutdown && (System.currentTimeMillis() - lastCmdMs < 15000L)) {
+            lastCmdMs = System.currentTimeMillis()
+            return true
+        }
+        closeQuietly()
         return try {
             val ns = Socket()
             ns.tcpNoDelay = true
+            ns.keepAlive = true
             ns.connect(InetSocketAddress(host, port), 1400)
             ns.soTimeout = 1500
             val o = BufferedOutputStream(ns.getOutputStream())
             socket = ns
             out = o
+            lastCmdMs = System.currentTimeMillis()
             try {
                 val inp: InputStream = ns.getInputStream()
                 Thread.sleep(120)
