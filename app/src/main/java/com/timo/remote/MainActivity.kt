@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -299,7 +300,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        telnet.closeQuietly()
+        telnet.closeQuietly(shutdownExecutor = true)
     }
 
     inner class RemoteBridge {
@@ -375,7 +376,12 @@ class MainActivity : AppCompatActivity() {
         private fun vibrate(ms: Long) {
             try {
                 val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
-                v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+                if (Build.VERSION.SDK_INT >= 26) {
+                    v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                    @Suppress("DEPRECATION")
+                    v.vibrate(ms)
+                }
             } catch (_: Exception) {}
         }
     }

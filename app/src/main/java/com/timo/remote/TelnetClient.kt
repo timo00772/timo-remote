@@ -317,11 +317,18 @@ class TelnetClient(
         }
     }
 
-    fun closeQuietly() {
+    /**
+     * Closes the connection. Internal reconnect/error recovery calls keep the executor alive;
+     * pass shutdownExecutor = true only from Activity onDestroy for lifecycle cleanup.
+     */
+    fun closeQuietly(shutdownExecutor: Boolean = false) {
         try { out?.close() } catch (_: Exception) {}
         try { socket?.close() } catch (_: Exception) {}
         out = null
         socket = null
+        if (shutdownExecutor) {
+            executor.shutdown()
+        }
     }
 
     companion object {

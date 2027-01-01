@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
@@ -24,11 +25,13 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.io.ByteArrayOutputStream
+import java.net.BindException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
@@ -309,6 +312,26 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
         } catch (_: Exception) {}
     }
 
+    private fun showStreamError(message: String) {
+        mainHandler.post {
+            if (!isFinishing && !isDestroyed) {
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun createLegacyAudioTrack(bufferSize: Int): AudioTrack {
+        return AudioTrack(
+            AudioManager.STREAM_MUSIC,
+            48000,
+            AudioFormat.CHANNEL_OUT_STEREO,
+            AudioFormat.ENCODING_PCM_16BIT,
+            bufferSize,
+            AudioTrack.MODE_STREAM
+        )
+    }
+
     override fun surfaceCreated(holder: SurfaceHolder) {
         videoSurface = holder.surface
         startStream()
@@ -380,6 +403,11 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
         if (!running.compareAndSet(false, true)) return
         stopping.set(false)
         val myIp = getLocalIp()
+        if (myIp == "0.0.0.0") {
+            running.set(false)
+            showStreamError("تعذر بدء البث: لم يتم العثور على IP محلي للجهاز (تحقق من اتصال Wi-Fi)")
+            return
+        }
 
         // Start Video + Audio UDP decoder threads first so no SPS/PPS is missed
         Thread({ runVideoLoop() }, "live-video").start()
@@ -451,11 +479,17 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
         val surface = videoSurface ?: return
         var codec: MediaCodec? = null
         try {
-            val sock = DatagramSocket(null).apply {
-                reuseAddress = true
-                receiveBufferSize = 1024 * 1024
-                bind(InetSocketAddress(11111))
-                soTimeout = 1500
+            val sock = DatagramSocket(null)
+            try {
+                sock.reuseAddress = true
+                sock.receiveBufferSize = 1024 * 1024
+                sock.bind(InetSocketAddress(11111))
+                sock.soTimeout = 1500
+            } catch (_: BindException) {
+                try { sock.close() } catch (_: Exception) {}
+                showStreamError("تعذر بدء البث: منفذ UDP 11111 مستخدم بالفعل (BindException)")
+                stopStream()
+                return
             }
             videoSocket = sock
 
@@ -545,11 +579,17 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
         var codec: MediaCodec? = null
         var track: AudioTrack? = null
         try {
-            val sock = DatagramSocket(null).apply {
-                reuseAddress = true
-                receiveBufferSize = 256 * 1024
-                bind(InetSocketAddress(19890))
-                soTimeout = 1500
+            val sock = DatagramSocket(null)
+            try {
+                sock.reuseAddress = true
+                sock.receiveBufferSize = 256 * 1024
+                sock.bind(InetSocketAddress(19890))
+                sock.soTimeout = 1500
+            } catch (_: BindException) {
+                try { sock.close() } catch (_: Exception) {}
+                showStreamError("تعذر بدء البث: منفذ UDP 19890 مستخدم بالفعل (BindException)")
+                stopStream()
+                return
             }
             audioSocket = sock
 
@@ -562,23 +602,28 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
             }
 
             val minBuf = AudioTrack.getMinBufferSize(48000, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
-            track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(48000)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                        .build()
-                )
-                .setBufferSizeInBytes(maxOf(minBuf, 8192))
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .build()
+            val bufSize = maxOf(minBuf, 8192)
+            track = if (Build.VERSION.SDK_INT >= 26) {
+                AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(48000)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                            .build()
+                    )
+                    .setBufferSizeInBytes(bufSize)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build()
+            } else {
+                createLegacyAudioTrack(bufSize)
+            }
             track.play()
 
             val pktBuf = ByteArray(2048)
@@ -649,7 +694,7 @@ class LiveActivity : AppCompatActivity(), SurfaceHolder.Callback {
     override fun onDestroy() {
         mainHandler.removeCallbacks(hideRunnable)
         stopStream()
-        telnet.closeQuietly()
+        telnet.closeQuietly(shutdownExecutor = true)
         super.onDestroy()
     }
 }
